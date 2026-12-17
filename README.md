@@ -1,50 +1,95 @@
 # Monocular Endoscopic Depth Estimation
 
-**Reproduction and exploratory depth-range correction using Depth Anything V2 Small**
+**Depth Anything V2 Small | Model Reproduction | Depth Calibration | Error Analysis**
 
 ## Overview
 
-This project investigates monocular depth estimation from endoscopic RGB images using the C3VD dataset. It reproduces a constant-median-depth baseline and evaluates a pretrained Depth Anything V2 Small model after development-set inverse-depth calibration. An exploratory linear post-processing correction is then tested to reduce systematic depth overestimation in deeper regions.
+This project reproduces a monocular endoscopic depth estimation workflow using the C3VD dataset and a pretrained Depth Anything V2 Small model.
 
-This is an independently implemented **reproduction of a team course project**. The pretrained network and its weights were developed by the Depth Anything V2 authors; the underlying dataset was created by its original authors. The work is not a new neural-network architecture or a model trained from scratch.
+The project includes a constant-median-depth baseline, inverse-depth calibration, quantitative evaluation, and an exploratory depth-range correction experiment.
 
-## Methods
+The implementation was independently reproduced in Python and PyTorch based on a BN5211 team course project. The original model architecture, pretrained weights, and dataset were developed by their respective authors.
 
-1. **Baseline:** Calculate the median valid depth across 61 development frames and use it as a constant prediction (17.25948 mm).
-2. **Inference:** Run the pretrained Depth Anything V2 Small (ViT-S) on RGB images with `input_size=518`.
-3. **Calibration:** Fit an affine mapping from raw model output to inverse metric depth using development frames only, then convert to millimetres with bounded inverse-depth values.
-4. **Evaluation:** Compute frame-level AbsRel, RMSE (mm), and delta accuracy at 1.25, then average equally across the 103 test frames. Ground-truth codes 0 and 65535 are excluded.
-5. **Exploratory correction:** Compare 12 combinations of reference depth (10, 20, 30, 40 mm) and compression factor (0.80, 0.90, 0.95) on the development set. Select the lowest development AbsRel, then evaluate on the test sequence.
+## Methodology
 
-The correction is:
+The experimental pipeline consists of five main components:
 
-```text
-corrected_depth = clip(d0 + alpha * (original_depth - d0), 1e-6, 100)
+1. **Baseline:** Compute the median valid depth from 61 development frames and use it as a constant prediction.
+2. **Model Inference:** Generate depth predictions from RGB endoscopic images using pretrained Depth Anything V2 Small (ViT-S), with an input size of 518.
+3. **Depth Calibration:** Fit an affine inverse-depth mapping using development data only, converting model outputs into metric depth in millimetres.
+4. **Evaluation:** Evaluate predictions using AbsRel, RMSE, and δ1.25, averaging frame-level results across 103 test images.
+5. **Depth-range Correction:** Analyze depth-dependent prediction bias and evaluate a linear post-processing correction.
+
+Ground-truth codes 0 and 65535 are excluded from evaluation.
+
+## Depth-range Correction
+
+Development-set analysis identified systematic depth overestimation in deeper regions, particularly between 40 and 80 mm.
+
+A linear correction was applied:
+
+```python
+corrected_depth = np.clip(
+    d0 + alpha * (original_depth - d0),
+    1e-6,
+    100.0
+)
 ```
 
-The selected parameters are `d0 = 10 mm` and `alpha = 0.80`.
+Twelve parameter combinations were evaluated on the development set:
 
-## Reproduced results
+- Reference depth: 10, 20, 30, 40 mm
+- Compression factor: 0.80, 0.90, 0.95
 
-| Method | AbsRel ↓ | RMSE (mm) ↓ | Delta < 1.25 ↑ |
+The configuration with the lowest development AbsRel was selected:
+
+**Reference depth = 10 mm; compression factor = 0.80.**
+
+## Experimental Results
+
+| Method | AbsRel ↓ | RMSE (mm) ↓ | δ1.25 ↑ |
 |---|---:|---:|---:|
-| Constant-median baseline | 0.549902 | 17.691578 | 0.275154 |
-| Depth Anything V2 Small, calibrated | 0.296940 | 13.080432 | 0.391454 |
-| Linear depth-range correction | 0.288798 | 9.336481 | 0.356284 |
+| Constant-Median Baseline | 0.549902 | 17.691578 | 0.275154 |
+| Depth Anything V2 Small | 0.296940 | 13.080432 | 0.391454 |
+| Depth-range Correction | **0.288798** | **9.336481** | 0.356284 |
 
-The correction reduces RMSE by approximately **28.6%** relative to the calibrated model and slightly improves AbsRel, but decreases delta accuracy. A global value adjustment cannot directly repair spatial boundary errors. The correction was designed after the initial test results had been viewed, so its evaluation should be interpreted as **exploratory**, not as confirmation on a wholly untouched test set.
+Compared with the calibrated pretrained model, depth-range correction:
 
-## Dataset and model
+- Reduced RMSE by approximately **28.6%**.
+- Reduced AbsRel by approximately **2.7%**.
+- Decreased δ1.25 from 39.15% to 35.63%.
 
-- **Dataset:** C3VD, with development sequence `trans_t1_a` (61 frames) and test sequence `trans_t2_b` (103 frames). Each frame requires an RGB `*_color.png` image and a ground-truth `*_depth.tiff` map.
-- **Pretrained model:** Depth Anything V2 Small (ViT-S), with the official `depth_anything_v2_vits.pth` checkpoint.
-- **Model implementation:** The current notebook imports the Depth Anything V2 source from `PartC_final_v03/core/third_party/Depth-Anything-V2`. This is a dependency of the original team handoff, **not** code authored for this reproduction.
+The correction reduced some large depth errors but did not consistently improve relative accuracy or spatial boundary predictions.
 
-Dataset images and pretrained checkpoint files are **not included** in this README or intended for upload to the public repository. Obtain them from their official sources subject to the applicable licenses and terms.
+Because the correction experiment was designed after initial test results had been examined, its findings are considered exploratory.
 
-## Current notebook layout
+## Technologies
 
-The notebook currently expects the following **working-directory structure**:
+- Python
+- PyTorch
+- NumPy
+- OpenCV
+- Pandas
+- Matplotlib
+- Depth Anything V2 Small (ViT-S)
+- Google Colab / Jupyter Notebook
+
+## Repository Structure
+
+```text
+endoscopic-depth-estimation/
+├── README.md
+├── requirements.txt
+├── .gitignore
+└── notebooks/
+    └── Endoscopic_Depth_Estimation.ipynb
+```
+
+The repository contains the reproduction notebook and project documentation. Original datasets, pretrained weights, and large generated predictions are not included.
+
+## Dataset and Model Setup
+
+The notebook expects a project working directory containing:
 
 ```text
 Endoscopic_Depth_Estimation/
@@ -53,47 +98,66 @@ Endoscopic_Depth_Estimation/
 │   └── trans_t2_b/
 ├── checkpoints/
 │   └── depth_anything_v2_vits.pth
-├── PartC_final_v03/
-│   └── core/third_party/Depth-Anything-V2/
 └── reproduction/
     ├── notebooks/
-    │   └── Endoscopic_Depth_Estimation_Clean.ipynb
     ├── outputs/
     ├── figures/
+    ├── third_party/
     └── requirements.txt
 ```
 
-The `PartC_final_v03` dependency above is the existing team handoff structure. **Before publishing a standalone GitHub repository**, the model source dependency and notebook paths must be reorganized or documented with a reproducible official installation method. Do not publish the team's code without permission.
+The C3VD sequences contain 61 development frames and 103 test frames. Each frame requires paired RGB and ground-truth depth files.
 
-## Running the notebook
+The notebook can obtain the official Depth Anything V2 source code from its GitHub repository when the expected source directory is absent. The official Small checkpoint must be downloaded separately.
+
+## Running the Project
 
 ### Google Colab
 
-1. Prepare the working-directory structure above in Google Drive.
-2. Open `Endoscopic_Depth_Estimation_Clean.ipynb` in Colab and select a GPU runtime if available.
-3. Run the notebook from top to bottom. The setup cell mounts Drive and defaults to `/content/drive/MyDrive/Endoscopic_Depth_Estimation`.
-4. Predictions, metrics, and figures are written under `reproduction/outputs/` and `reproduction/figures/`.
+1. Prepare the dataset and pretrained checkpoint in Google Drive using the directory structure above.
+2. Open `notebooks/Endoscopic_Depth_Estimation.ipynb` in Google Colab.
+3. Select a GPU runtime if available.
+4. Run all cells in order.
+5. Find the generated predictions, evaluation tables, and figures under the `reproduction` directory.
+
+The notebook defaults to the Google Drive project path:
+
+`/content/drive/MyDrive/Endoscopic_Depth_Estimation`
 
 ### Local Python / Jupyter
 
-1. Install a compatible Python environment and the dependencies listed in `reproduction/requirements.txt`. PyTorch installation may differ between macOS, CPU, and CUDA environments.
-2. Prepare the same directory structure locally, including the official model source and checkpoint.
-3. Launch Jupyter with the project root as the working directory, **or** set the environment variable `ENDOSCOPIC_PROJECT_DIR` to its absolute path.
-4. Open the notebook and run cells in order. Device selection prefers CUDA, then Apple MPS where available, otherwise CPU.
+1. Install a compatible Python environment and the dependencies in `requirements.txt`.
+2. Prepare the same project working-directory structure locally.
+3. Set `ENDOSCOPIC_PROJECT_DIR` to the absolute path of the working directory, or launch Jupyter from that directory.
+4. Run the notebook in order.
 
-**Status:** The full experiment has been run successfully in Colab. The notebook has not yet been validated end-to-end on a local Mac, and dependencies have not yet been pinned to a tested cross-platform lockfile.
+The device-selection logic supports CUDA, Apple MPS where available, and CPU.
 
-## Outputs
+**Validation status:** The final notebook has completed an end-to-end reproduction in Google Colab with matching experimental results. Full local execution on macOS has not yet been verified.
 
-The reproduction saves per-frame and summary CSV metrics, calibration parameters, original and corrected depth arrays, and visual comparisons for test frames `0058`, `0066`, `0064`, and `0090`. Large prediction arrays should remain outside a public Git repository.
+## Outputs and Visual Analysis
 
-## Attribution and scope
+The reproduction generates:
 
-This work builds on a BN5211 group course project. The independently implemented reproduction covers the baseline, inference, calibration, evaluation, and depth-range correction workflow. The original project and experiment design involved multiple team members; the team contribution should be acknowledged in any public release. Check team permissions and third-party licenses before publishing code, dataset samples, or derived figures.
+- Baseline and model evaluation CSV files
+- Inverse-depth calibration parameters
+- Raw and metric-depth prediction arrays
+- Depth-range correction parameter comparisons
+- Original versus corrected test metrics
+- Representative visualizations for Frames 0058, 0066, 0064, and 0090
 
-**External resources:**
+Generated data and large prediction arrays are excluded from the GitHub repository.
 
-- [Depth Anything V2 — official repository](https://github.com/DepthAnything/Depth-Anything-V2)
-- [Depth Anything V2 Small — pretrained checkpoint](https://huggingface.co/depth-anything/Depth-Anything-V2-Small)
+## Attribution
 
-Add the exact C3VD dataset citation and license information from the dataset's official documentation before public release.
+This project is an independent implementation and reproduction of a workflow originally developed in a BN5211 team course project.
+
+The original team contributed to the project design, model evaluation, and experimental analysis. The reproduction does not claim authorship of the pretrained Depth Anything V2 architecture, its weights, or the C3VD dataset.
+
+## References and External Resources
+
+- [Depth Anything V2 — Official GitHub Repository](https://github.com/DepthAnything/Depth-Anything-V2)
+- [Depth Anything V2 Small — Pretrained Checkpoint](https://huggingface.co/depth-anything/Depth-Anything-V2-Small)
+- C3VD dataset — official citation and licensing details to be added after verification.
+
+Dataset files, model weights, and third-party code remain subject to their respective licenses and usage terms.
