@@ -63,6 +63,20 @@ The correction reduced some large depth errors but did not consistently improve 
 
 Because the correction experiment was designed after initial test results had been examined, its findings are considered exploratory.
 
+## Performance Comparison
+
+### RMSE
+
+![RMSE comparison](figures/RMSE_mm_comparison.png)
+
+### AbsRel
+
+![AbsRel comparison](figures/AbsRel_comparison.png)
+
+### Delta Accuracy
+
+![Delta accuracy comparison](figures/delta_1_25_comparison.png)
+
 ## Technologies
 
 - Python
