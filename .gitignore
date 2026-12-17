@@ -1,0 +1,27 @@
+# Datasets and checkpoints
+data/
+checkpoints/
+*.pth
+*.pt
+*.ckpt
+
+# Generated outputs
+outputs/
+*.npy
+*.npz
+
+# Python environments
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
+
+# Local configuration
+.env.local
